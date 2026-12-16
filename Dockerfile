@@ -76,11 +76,11 @@ RUN --mount=type=cache,id=builder-pip,target=/root/.cache/pip,sharing=locked \
     default_packages="${DEFAULT_PIP_PACKAGES}"; \
     legacy_filetote_source='git+https://github.com/treyturner/beets-filetote.git'; \
     case "${beets_version}" in \
-      2.3.*|2.4.*|2.5.*|2.6.*|2.7.*|2.8.*|2.9.*|2.10.*|2.11.*|2.12.*|2.13.*|2.14.*|2.15.*) keep_filetote=true ;; \
+      2.4.*|2.5.*|2.6.*|2.7.*|2.8.*|2.9.*|2.10.*|2.11.*|2.12.*|2.13.*|2.14.*|2.15.*) keep_filetote=true ;; \
       *) keep_filetote=false ;; \
     esac; \
     if [ "${keep_filetote}" != "true" ]; then \
-      echo "Disabling beets-filetote (bundled for Beets >= 2.3.0 and < 2.16.0)" >&2; \
+      echo "Disabling beets-filetote (bundled for Beets >= 2.4.0 and < 2.16.0)" >&2; \
       filtered=''; \
       for pkg in ${default_sources}; do \
         case "${pkg}" in \
@@ -124,7 +124,7 @@ RUN --mount=type=cache,id=builder-pip,target=/root/.cache/pip,sharing=locked \
     fi; \
     case "${beets_version}" in \
       2.14.*|2.15.*) filetote_source='beets-filetote==1.4.0' ;; \
-      *) filetote_source="${legacy_filetote_source}" ;; \
+      *) filetote_source="${legacy_filetote_source}@6c182af870a495d55052d8520c8ff501b0010947" ;; \
     esac; \
     resolved_sources=''; \
     for pkg in ${default_sources}; do \

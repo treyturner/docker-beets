@@ -21,7 +21,7 @@ plugins:
   - discogs
   - embedart
   - fetchart
-  - filetote  # Compatible with beets v2.3.x-v2.5.x
+  # - filetote  # Enable only on images using Beets >=2.3 and <2.14.
   - fromfilename
   - ftintitle
   - importadded

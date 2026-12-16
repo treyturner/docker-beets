@@ -15,7 +15,7 @@ LABEL \
 
 # -------- Build-time args you can override at build --------
 # Git ref (tag/branch/sha) to build from the beets repo
-ARG BEETS_REF=v2.13.1
+ARG BEETS_REF=v2.15.0
 # Space-separated extra APK packages needed ONLY for building (e.g., ffmpeg-dev)
 ARG APK_BUILD_DEPS=""
 # Space-separated Python package sources bundled by default alongside beets
@@ -82,9 +82,9 @@ RUN --mount=type=cache,id=builder-pip,target=/root/.cache/pip,sharing=locked \
       echo "Disabling beets-filetote (requires beets >= 2.3.0 and < 2.14.0)" >&2; \
       filtered=''; \
       for pkg in ${default_sources}; do \
-        if [ "${pkg}" = "beets-filetote" ] || [ -z "${pkg}" ]; then \
-          continue; \
-        fi; \
+        case "${pkg}" in \
+          beets-filetote|git+https://github.com/treyturner/beets-filetote.git) continue ;; \
+        esac; \
         filtered="${filtered} ${pkg}"; \
       done; \
       default_sources="${filtered# }"; \

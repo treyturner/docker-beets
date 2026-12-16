@@ -24,6 +24,27 @@ runs:
         fi
         echo "✅ Version test passed"
 
+    - name: Check installed dependencies and bundled plugins
+      shell: bash -euo pipefail {0}
+      env:
+        IMAGE_REF: ${{ inputs.image-ref }}
+      run: |
+        docker run --rm --network none "$IMAGE_REF" sh -eu -c '
+          python3 -m pip check
+          workdir=$(mktemp -d)
+          mkdir "$workdir/music"
+          export BEETSDIR="$workdir"
+          printf "plugins: [tidalv1, nohirescd, beatport4, importreplace]\nlibrary: %s/library.db\ndirectory: %s/music\n" \
+            "$workdir" "$workdir" > "$workdir/config.yaml"
+          output=$(beet version)
+          printf "%s\n" "$output"
+          for plugin in tidalv1 nohirescd beatport4 importreplace; do
+            printf "%s\n" "$output" | sed -n "s/^plugins: //p" | tr ", " "\n" | grep -Fx "$plugin"
+          done
+          beet tidalv1 --help
+          beet nohirescd
+        '
+
     - name: Test UMASK environment variable
       shell: bash -euo pipefail {0}
       run: |

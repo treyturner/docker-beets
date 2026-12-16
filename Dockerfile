@@ -74,6 +74,7 @@ RUN --mount=type=cache,id=builder-pip,target=/root/.cache/pip,sharing=locked \
     fi; \
     default_sources="${DEFAULT_PIP_SOURCES}"; \
     default_packages="${DEFAULT_PIP_PACKAGES}"; \
+    legacy_filetote_source='git+https://github.com/treyturner/beets-filetote.git'; \
     case "${beets_version}" in \
       2.3.*|2.4.*|2.5.*|2.6.*|2.7.*|2.8.*|2.9.*|2.10.*|2.11.*|2.12.*|2.13.*|2.14.*|2.15.*) keep_filetote=true ;; \
       *) keep_filetote=false ;; \
@@ -108,7 +109,7 @@ RUN --mount=type=cache,id=builder-pip,target=/root/.cache/pip,sharing=locked \
         fi; \
         filtered=''; \
         for entry in ${default_sources}; do \
-          if [ "${entry}" = "${pkg}" ]; then \
+          if [ "${entry}" = "${pkg}" ] || { [ "${entry}" = "beets-filetote" ] && [ "${pkg}" = "${legacy_filetote_source}" ]; }; then \
             continue; \
           fi; \
           filtered="${filtered} ${entry}"; \
@@ -122,8 +123,8 @@ RUN --mount=type=cache,id=builder-pip,target=/root/.cache/pip,sharing=locked \
       done; \
     fi; \
     case "${beets_version}" in \
-      2.3.*) filetote_source='git+https://github.com/treyturner/beets-filetote.git' ;; \
-      *) filetote_source='beets-filetote==1.4.0' ;; \
+      2.14.*|2.15.*) filetote_source='beets-filetote==1.4.0' ;; \
+      *) filetote_source="${legacy_filetote_source}" ;; \
     esac; \
     resolved_sources=''; \
     for pkg in ${default_sources}; do \

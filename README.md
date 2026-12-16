@@ -31,7 +31,7 @@ handles UID/GID mapping at runtime.
 - The ubiquitous [`beets`](https://github.com/beetbox/beets)
 - My [`tidalv1`](https://github.com/treyturner/beets-plugins/blob/main/plugins/tidalv1/README.md)
 - My [`nohirescd`](https://github.com/treyturner/beets-plugins/blob/main/plugins/nohirescd/README.md)
-- [Filetote 1.4.0](https://pypi.org/project/beets-filetote/1.4.0/) for Beets 2.4–2.15. Beets 2.3 builds use the [legacy fork](https://github.com/treyturner/beets-filetote).
+- [Filetote 1.4.0](https://pypi.org/project/beets-filetote/1.4.0/) for Beets 2.14–2.15. Beets 2.3–2.13 builds use the [legacy fork](https://github.com/treyturner/beets-filetote).
 - [edgars-supe](https://github.com/edgars-supe)'s [`importreplace`](https://github.com/edgars-supe/beets-importreplace)
 - [Samik081](https://github.com/Samik081)'s [`beatport4`](https://github.com/Samik081/beets-beatport4)
 

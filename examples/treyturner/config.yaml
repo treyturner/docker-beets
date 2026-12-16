@@ -223,12 +223,13 @@ fetchart:
   #fanarttv_key: some_api_key
   #google_key: some_api_key
   high_resolution: yes
-  #lastfm_key: some_api_key
+  # To use the lastfm source, set lastfm_key and add lastfm to sources.
+  # lastfm_key: some_api_key
   max_filesize: 20000000
   maxwidth: 2160
   minwidth: 2160
   quality: 90
-  sources: coverart itunes amazon albumart lastfm fanarttv wikipedia filesystem
+  sources: [coverart, itunes, amazon, albumart, fanarttv, wikipedia, filesystem]
   store_source: yes
 
 filetote:

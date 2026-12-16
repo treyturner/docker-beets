@@ -17,7 +17,7 @@ jobs:
       contents: read
       packages: write
     env:
-      BEETS_VERSION: "2.13.1"
+      BEETS_VERSION: "2.15.0"
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1

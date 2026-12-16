@@ -24,6 +24,58 @@ runs:
         fi
         echo "✅ Version test passed"
 
+    - name: Check installed dependencies and bundled plugins
+      shell: bash -euo pipefail {0}
+      env:
+        IMAGE_REF: ${{ inputs.image-ref }}
+      run: |
+        docker run --rm --network none "$IMAGE_REF" sh -eu -c '
+          python3 -m pip check
+          workdir=$(mktemp -d)
+          mkdir "$workdir/music"
+          export BEETSDIR="$workdir"
+          printf "plugins: [tidalv1, nohirescd, beatport4, importreplace]\nlibrary: %s/library.db\ndirectory: %s/music\n" \
+            "$workdir" "$workdir" > "$workdir/config.yaml"
+          output=$(beet version)
+          printf "%s\n" "$output"
+          for plugin in tidalv1 nohirescd beatport4 importreplace; do
+            printf "%s\n" "$output" | sed -n "s/^plugins: //p" | tr ", " "\n" | grep -Fx "$plugin"
+          done
+          beet tidalv1 --help
+          beet nohirescd
+        '
+
+    - name: Verify Filetote sidecar import
+      if: startsWith(inputs.beets-version, '2.15.')
+      shell: bash -euo pipefail {0}
+      env:
+        IMAGE_REF: ${{ inputs.image-ref }}
+      run: |
+        docker run --rm --network none "$IMAGE_REF" sh -eu -c '
+          export BEETSDIR=$(mktemp -d)
+          mkdir "$BEETSDIR/incoming" "$BEETSDIR/music"
+          cd "$BEETSDIR"
+          cat > config.yaml <<EOF
+        plugins: [filetote]
+        library: $BEETSDIR/library.db
+        directory: $BEETSDIR/music
+        import:
+          copy: yes
+        paths:
+          default: Test Album/track
+        filetote:
+          extensions: .log
+          paths:
+            ext:log: \$albumpath/\$old_filename
+        EOF
+          ffmpeg -loglevel error -f lavfi -i anullsrc -t 1 incoming/track.flac
+          printf "filetote sidecar smoke test\n" > incoming/rip.log
+          beet version | grep -Fx "plugins: filetote"
+          beet import -A incoming
+          test -f "music/Test Album/track.flac"
+          cmp incoming/rip.log "music/Test Album/rip.log"
+        '
+
     - name: Test UMASK environment variable
       shell: bash -euo pipefail {0}
       run: |

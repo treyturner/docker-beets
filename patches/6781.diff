@@ -1,30 +1,18 @@
 diff --git a/beetsplug/tidal/__init__.py b/beetsplug/tidal/__init__.py
-index d16a8ca40..cec443eba 100644
+index 431c894..edf03f1 100644
 --- a/beetsplug/tidal/__init__.py
 +++ b/beetsplug/tidal/__init__.py
-@@ -4,8 +4,9 @@ import itertools
- import os
- import re
+@@ -6,2 +6,4 @@ import re
  import time
 +from collections import deque
++from collections.abc import Iterator
  from functools import cached_property
--from typing import TYPE_CHECKING, ClassVar, Literal, overload
-+from typing import TYPE_CHECKING, ClassVar, Literal, TypeVar, overload
+@@ -9,2 +11,4 @@ from typing import TYPE_CHECKING, ClassVar, Literal, Protocol, overload
  
++from typing import TypeVar
++
  import confuse
- 
-@@ -20,7 +21,7 @@ from .api import TidalAPI
- 
- if TYPE_CHECKING:
-     import optparse
--    from collections.abc import Callable, Iterable, Sequence
-+    from collections.abc import Callable, Iterable, Iterator, Sequence
- 
-     from beets.autotag import Info
-     from beets.dbcore.db import Results
-@@ -40,6 +41,20 @@ if TYPE_CHECKING:
- 
- log = getLogger("beets.tidal")
+@@ -20,2 +24,17 @@ from .api import TidalAPI
  
 +T = TypeVar("T")
 +
@@ -40,31 +28,20 @@ index d16a8ca40..cec443eba 100644
 +        else:
 +            iterators.rotate(-1)
 +
- 
- class TidalPlugin(MetadataSourcePlugin):
-     item_types: ClassVar[dict[str, types.Type]] = {
-@@ -75,6 +90,10 @@ class TidalPlugin(MetadataSourcePlugin):
-             token_path=self._tokenfile(),
-         )
++
+ if TYPE_CHECKING:
+@@ -99,2 +118,6 @@ class TidalPlugin(MetadataSourcePlugin):
  
 +    @cached_property
 +    def search_limit(self) -> int:
 +        return self.config["search_limit"].get(int)
 +
      def _tokenfile(self) -> str:
-         """Return the configured path to the token file in the app directory."""
-         return self.config["tokenfile"].get(confuse.Filename(in_app_dir=True))
-@@ -115,7 +134,6 @@ class TidalPlugin(MetadataSourcePlugin):
-     def candidates(
-         self, items: Sequence[Item], artist: str, album: str, va_likely: bool
+@@ -139,3 +162,2 @@ class TidalPlugin(MetadataSourcePlugin):
      ) -> Iterable[AlbumInfo]:
 -        candidates: list[AlbumInfo] = []
          # Tidal allows to lookup via isrc and barcode (nice!)
-         # We just return early here as a lookup via isrc should
-         # return a 100% match
-@@ -129,16 +147,13 @@ class TidalPlugin(MetadataSourcePlugin):
-         ):
-             return candidates
+@@ -153,7 +175,5 @@ class TidalPlugin(MetadataSourcePlugin):
  
 -        for query in self._album_queries(items):
 -            candidates += self.search_albums_by_query(query)
@@ -75,28 +52,22 @@ index d16a8ca40..cec443eba 100644
 +            self.search_albums_by_query, self._album_queries(items)
 +        )
  
-     def item_candidates(
-         self, item: Item, artist: str, title: str
+@@ -162,3 +182,2 @@ class TidalPlugin(MetadataSourcePlugin):
      ) -> Iterable[TrackInfo]:
 -        candidates: list[TrackInfo] = []
          # Tidal allows to lookup via isrc and barcode (nice!)
-         # We just return early here as a lookup via isrc should
-         # return a 100% match
-@@ -148,9 +163,24 @@ class TidalPlugin(MetadataSourcePlugin):
-             ):
-                 return candidates
+@@ -173,5 +192,19 @@ class TidalPlugin(MetadataSourcePlugin):
  
 -        for query in self._item_queries(item):
 -            candidates += self.search_tracks_by_query(query)
 +        return self._search_by_queries(
 +            self.search_tracks_by_query, self._item_queries(item)
 +        )
-+
+
 +    def _search_by_queries(
 +        self, search: Callable[[str], Iterable[T]], queries: Iterable[str]
 +    ) -> list[T]:
 +        """Return up to ``search_limit`` results for the given queries.
- 
 +        Results are interleaved so that the best match of every query is
 +        considered before the limit is reached, rather than letting the
 +        first query use up the entire budget.
@@ -107,5 +78,3 @@ index d16a8ca40..cec443eba 100644
 +            )
 +        )
          log.debug("Found {0} candidates", len(candidates))
-         return candidates
- 

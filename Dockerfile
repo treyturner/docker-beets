@@ -15,12 +15,12 @@ LABEL \
 
 # -------- Build-time args you can override at build --------
 # Git ref (tag/branch/sha) to build from the beets repo
-ARG BEETS_REF=v2.13.1
+ARG BEETS_REF=v2.15.0
 # Space-separated extra APK packages needed ONLY for building (e.g., ffmpeg-dev)
 ARG APK_BUILD_DEPS=""
 # Space-separated Python package sources bundled by default alongside beets
 # (git URLs allowed; leave blank to skip)
-ARG DEFAULT_PIP_SOURCES="beets-beatport4 git+https://github.com/treyturner/beets-filetote.git git+https://github.com/edgars-supe/beets-importreplace.git beets-tidalv1 beets-nohirescd titlecase requests requests-oauthlib beautifulsoup4 pyacoustid pylast python3-discogs-client langdetect flask Pillow"
+ARG DEFAULT_PIP_SOURCES="beets-beatport4 beets-filetote git+https://github.com/edgars-supe/beets-importreplace.git beets-tidalv1 beets-nohirescd titlecase requests requests-oauthlib beautifulsoup4 pyacoustid pylast python3-discogs-client langdetect flask Pillow"
 # Space-separated distribution names installed in the runtime stage
 ARG DEFAULT_PIP_PACKAGES="beets-beatport4 beets-filetote beets-importreplace beets-tidalv1 beets-nohirescd titlecase requests requests-oauthlib beautifulsoup4 pyacoustid pylast python3-discogs-client langdetect flask Pillow"
 # Space-separated override mappings ("pkg=spec") replacing sources in DEFAULT_PIP_SOURCES
@@ -74,17 +74,18 @@ RUN --mount=type=cache,id=builder-pip,target=/root/.cache/pip,sharing=locked \
     fi; \
     default_sources="${DEFAULT_PIP_SOURCES}"; \
     default_packages="${DEFAULT_PIP_PACKAGES}"; \
+    legacy_filetote_source='git+https://github.com/treyturner/beets-filetote.git'; \
     case "${beets_version}" in \
-      2.3.*|2.4.*|2.5.*|2.6.*|2.7.*|2.8.*|2.9.*|2.10.*|2.11.*|2.12.*|2.13.*) keep_filetote=true ;; \
+      2.4.*|2.5.*|2.6.*|2.7.*|2.8.*|2.9.*|2.10.*|2.11.*|2.12.*|2.13.*|2.14.*|2.15.*) keep_filetote=true ;; \
       *) keep_filetote=false ;; \
     esac; \
     if [ "${keep_filetote}" != "true" ]; then \
-      echo "Disabling beets-filetote (requires beets >= 2.3.0 and < 2.14.0)" >&2; \
+      echo "Disabling beets-filetote (bundled for Beets >= 2.4.0 and < 2.16.0)" >&2; \
       filtered=''; \
       for pkg in ${default_sources}; do \
-        if [ "${pkg}" = "beets-filetote" ] || [ -z "${pkg}" ]; then \
-          continue; \
-        fi; \
+        case "${pkg}" in \
+          beets-filetote|git+https://github.com/treyturner/beets-filetote.git) continue ;; \
+        esac; \
         filtered="${filtered} ${pkg}"; \
       done; \
       default_sources="${filtered# }"; \
@@ -108,7 +109,7 @@ RUN --mount=type=cache,id=builder-pip,target=/root/.cache/pip,sharing=locked \
         fi; \
         filtered=''; \
         for entry in ${default_sources}; do \
-          if [ "${entry}" = "${pkg}" ]; then \
+          if [ "${entry}" = "${pkg}" ] || { [ "${entry}" = "beets-filetote" ] && [ "${pkg}" = "${legacy_filetote_source}" ]; }; then \
             continue; \
           fi; \
           filtered="${filtered} ${entry}"; \
@@ -121,6 +122,18 @@ RUN --mount=type=cache,id=builder-pip,target=/root/.cache/pip,sharing=locked \
         fi; \
       done; \
     fi; \
+    case "${beets_version}" in \
+      2.14.*|2.15.*) filetote_source='beets-filetote==1.4.0' ;; \
+      *) filetote_source="${legacy_filetote_source}@6c182af870a495d55052d8520c8ff501b0010947" ;; \
+    esac; \
+    resolved_sources=''; \
+    for pkg in ${default_sources}; do \
+      if [ "${pkg}" = "beets-filetote" ]; then \
+        pkg="${filetote_source}"; \
+      fi; \
+      resolved_sources="${resolved_sources} ${pkg}"; \
+    done; \
+    default_sources="${resolved_sources# }"; \
     tmp_dir="$(mktemp -d)"; \
     mv "${beets_wheel}" "${tmp_dir}/"; \
     if [ -n "${default_sources}" ]; then \

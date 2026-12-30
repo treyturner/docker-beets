@@ -1,0 +1,30 @@
+include: [config.yaml]
+
+import:
+  timid: no
+  quiet: yes
+  quiet_fallback: skip
+  duplicate_action: skip
+  default_action: apply
+
+lyrics:
+  force: no
+  # Configure Google credentials locally to enable the fallback.
+  sources: [lrclib, google]
+  synced: yes
+
+match:
+  max_rec:
+    missing_tracks: none
+    unmatched_tracks: none
+    year: medium
+  preferred:
+    countries: [US, XW]
+  ignored_media: ['Blu-ray', 'Cassette', 'Data CD', 'DVD', 'DVD-Audio', 'DVD-Video', 'HD-DVD', 'SVCD', 'UMD', 'VCD', 'VHS', 'Vinyl', '2xVinyl', '3xVinyl', '4xVinyl', '5xVinyl', '6xVinyl', '7xVinyl', '8xVinyl', '9xVinyl', '10xVinyl']
+
+importreplace:
+  replacements:
+    - item_fields: media
+      album_fields: media
+      replace:
+        '^.*$': 'Digital Media'

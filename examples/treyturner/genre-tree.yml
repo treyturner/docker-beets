@@ -1,0 +1,114 @@
+# LastGenre matches lowercase tags when ranking by depth.
+- african
+- avant-garde:
+    - experimental music
+    - musique concrète
+- blues
+- caribbean & latin american
+- classical
+- comedy:
+    - comedy music
+    - humor
+    - parody
+    - stand-up
+- country
+- electronic:
+    - ambient:
+        - dark ambient
+        - drone music
+        - illbient
+    - breakbeat:
+        - big beat
+        - nu skool breaks
+        - progressive breaks
+    - chiptune
+    - disco
+    - downtempo:
+        - trip-hop
+    - drum & bass:
+        - jump-up
+        - jungle
+        - liquid drum & bass
+        - neurofunk
+        - oldschool jungle
+        - techstep
+    - electro
+    - electroacoustic:
+        - field recording
+        - live coding
+        - live electronics
+    - electronic rock:
+        - alternative dance
+    - electronica:
+        - chillwave
+        - glitch
+        - intelligent dance music:
+            - idm
+    - hardcore:
+        - breakcore
+        - gabber
+        - happy hardcore
+    - house:
+        - deep house
+        - electro house
+        - funky house
+        - minimal house
+        - progressive house
+        - tech house
+        - tribal house
+        - uk hard house
+    - industrial:
+        - noise
+        - witch house
+    - techno:
+        - minimal
+        - progressive techno:
+            - melodic techno
+    - trance:
+        - goa trance:
+            - psytrance
+        - hard trance
+        - progressive trance
+    - uk garage:
+        - 2-step
+        - bassline
+        - dubstep
+        - grime
+        - speed garage
+        - trap
+- folk
+- hip-hop:
+    - conscious hip-hop
+    - freestyle rap
+    - gangsta rap
+    - instrumental hip-hop
+    - turntablism
+- j-pop
+- jazz:
+    - swing
+- k-pop
+- lo-fi
+- lounge
+- new-age
+- pop
+- rhythm & blues
+- rock:
+    - alternative rock:
+        - grunge
+        - indie rock
+    - emo
+    - hard rock
+    - heavy metal
+    - math rock
+    - new wave
+    - pop rock
+    - progressive rock
+    - psychedelic rock
+    - punk rock:
+        - pop punk
+    - southern rock
+    - surf rock
+- reggae:
+    - dancehall
+    - ska
+- worldbeat

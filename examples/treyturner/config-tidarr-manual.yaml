@@ -1,0 +1,25 @@
+include: [config.yaml]
+
+import:
+  timid: yes
+  quiet: no
+  quiet_fallback: ask
+  duplicate_action: ask
+  duplicate_verbose_prompt: yes
+  default_action: none
+
+match:
+  max_rec:
+    missing_tracks: none
+    unmatched_tracks: none
+    year: medium
+  preferred:
+    countries: [US, XW]
+  ignored_media: ['Blu-ray', 'Cassette', 'Data CD', 'DVD', 'DVD-Audio', 'DVD-Video', 'HD-DVD', 'SVCD', 'UMD', 'VCD', 'VHS', 'Vinyl', '2xVinyl', '3xVinyl', '4xVinyl', '5xVinyl', '6xVinyl', '7xVinyl', '8xVinyl', '9xVinyl', '10xVinyl']
+
+importreplace:
+  replacements:
+    - item_fields: media
+      album_fields: media
+      replace:
+        '^.*$': 'Digital Media'

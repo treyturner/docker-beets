@@ -1,0 +1,8 @@
+include: [config.yaml]
+
+import:
+  timid: no
+  quiet: yes
+  quiet_fallback: skip
+  duplicate_action: skip
+  default_action: apply

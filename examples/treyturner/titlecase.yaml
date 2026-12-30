@@ -1,0 +1,77 @@
+titlecase:
+  auto: true
+  fields:
+    - albumartist
+    - albumartist_credit
+    - albumartist_sort
+    - albumartists
+    - albumartists_credit
+    - albumartists_sort
+    - artist
+    - artist_credit
+    - artist_sort
+    - artists
+    - artists_credit
+    - artists_sort
+  preserve:
+    - 30footFALL
+    - 30Hz
+    - ABBA
+    - AC/DC
+    - ADHD
+    - AFI
+    - AK1200
+    - ASC
+    - B2B
+    - BCCO
+    - BCee
+    - BTK
+    - BRUX
+    - COIDO
+    - CZA
+    - D.I.T.C.
+    - DΛRKNΣSS
+    - dBridge
+    - DJ
+    - DLR
+    - DYL
+    - EPROM
+    - F2F
+    - feat.
+    - featuring
+    - FJAAK
+    - ft.
+    - GLXY
+    - HLZ
+    - HØST
+    - ILLAMAN
+    - IMANU
+    - Jamie xx
+    - KRS-One
+    - LTJ Bukem
+    - MC
+    - MF DOOM
+    - MJK
+    - MNDSCP
+    - MPU420
+    - MUADEEP
+    - µ-ziq
+    - NC-17
+    - QZB
+    - RADIx
+    - RUINNA
+    - SCAR
+    - SOLAH
+    - STRFKR
+    - T∶Base
+    - TRAKA
+    - vs.
+    - YAANO
+  replace: []
+  separators: []
+  force_lowercase: false
+  small_first_last: true
+  the_artist: true
+  all_caps: false
+  all_lowercase: false
+  after_choice: false

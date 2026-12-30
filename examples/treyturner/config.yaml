@@ -1,24 +1,29 @@
-# Sample configuration for treyturner/beets. Paths align with this example
-# setup (/library, /config); adjust them to match your own mounts. The plugin
-# list assumes the bundled extras.
-#
-# Copy examples/treyturner/* to a directory on the Docker host, bind-
-# mount it to /config in the container, and modify to suit your needs.
+# See README.md before importing. This example moves files and rewrites tags.
+# Configure provider credentials and token files locally. Keep them out of source control.
+include:
+  - titlecase.yaml
 
 directory: /library
-id3v23: no
+
 library: /config/library.db
-original_date: yes
-path_sep_replace: "\u29F8"
-per_disc_numbering: yes
-threaded: yes
+
+id3v23: false
+
+original_date: true
+
+path_sep_replace: ⧸
+
+per_disc_numbering: true
+
+threaded: true
 
 plugins:
+  - tidalv1
   - albumtypes
   - beatport4
   - bucket
   - chroma
-  - discogs
+  # - discogs  # Enable after configuring a local user token.
   - embedart
   - fetchart
   - filetote
@@ -31,12 +36,16 @@ plugins:
   - lastgenre
   - lyrics
   - musicbrainz
+  - nohirescd
   - permissions
   - replaygain
   - rewrite
   - scrub
+  - tidal
+  - titlecase
   - the
   - web
+  - zero
 
 album_fields:
   is_music: |
@@ -45,9 +54,9 @@ album_fields:
     try:
       token = 1 if library.title() == 'Music' else 0
     except NameError:
-      raise Exception(f"You must specify a library using --set library=<library>\nAvailable libraries: {valid_libs}")
+      # Assume Music library
+      token = 1
     return token
-
   cat_token: |
     token = ''
     blacklist = ['none', '[none]', 'n/a', '-']
@@ -55,7 +64,6 @@ album_fields:
     if len(catnum) > 0:
       token += ' {' + catnum + '}'
     return token
-
   label_token: |
     token = ''
     blacklist = ['none', '[none]', 'n/a', '-']
@@ -71,7 +79,6 @@ album_fields:
         token += catnum
       token += '}'
     return token
-
   library_token: |
     token = None
     valid_libs = ['Christmas', 'Comedy', 'Field', 'Halloween', 'Kids', 'Music']
@@ -79,49 +86,78 @@ album_fields:
       if library.title() in valid_libs:
         token = library.title()
     except NameError:
-      raise Exception(f"You must specify a library using --set library=<library>\nAvailable libraries: {valid_libs}")
+      return 'Music'
     return token
-
   media_token: |
-    medias_unsorted = []
-    for item in items:
-      if item.media not in medias_unsorted: medias_unsorted.append(item.media)
-    media_sort_order = ['SACD', 'CD', 'CAS', 'VNL', 'BR', 'DVD', 'WEB']
-    medias = []
-    for mso in media_sort_order:
-      if mso in medias_unsorted: medias.append(mso)
-    if len(medias) < 1:
-      if len(medias_unsorted) > 0:
-        return '+'.join(medias_unsorted)
-      else:
-        return 'WEB'
-    return '+'.join(medias)
+    import re
 
+    media_map = {
+      'Cassette': 'CAS',
+      'CDr': 'CDR',
+      'Vinyl': 'VNL',
+      'Blu-ray': 'BR',
+      'DVD-Audio': 'DVD',
+      'DVD-Video': 'DVD',
+      'Digital Media': 'WEB',
+      'Digital': 'WEB',
+      'File': 'WEB',
+      'USB': 'USB',
+    }
+
+    medias_unsorted = []
+    inch_ptn = r'\b\d+"\s+'
+    flash_drive_ptn = r'\s+Flash\sDrive'
+    ptns = [inch_ptn, flash_drive_ptn]
+    for item in items:
+      m = media_map.get(item.media, item.media)
+      for ptn in ptns:
+        m = re.sub(ptn, '', m)
+      if m is None or len(m.strip()) < 1:
+        m = 'WEB'
+      if m not in medias_unsorted:
+        medias_unsorted.append(m)
+
+    media_sort_order = ['SACD', 'CD', 'CAS', 'VNL', 'BR', 'DVD', 'USB', 'WEB']
+    medias = []
+    for value in media_sort_order:
+      if value in medias_unsorted:
+        medias.append(medias_unsorted.pop(medias_unsorted.index(value)))
+
+    if len(medias) > 0:
+      return '+'.join(medias)
+
+    if len(medias_unsorted) > 0:
+      return '+'.join(medias_unsorted)
+
+    return 'WEB'
   format_token: |
     formats_unsorted = []
     for item in items:
-      if item.format not in formats_unsorted: formats_unsorted.append(item.format)
+      if item.format not in formats_unsorted:
+        formats_unsorted.append(item.format)
     format_sort_order = ['TRUEHD', 'DTS', 'FLAC', 'ALAC', 'APE', 'WAVPACK', 'WAV', 'OGG', 'AAC', 'MP3', 'WMA']
     format_codecs = []
     for fso in format_sort_order:
-      if fso in formats_unsorted: format_codecs.append(fso)
+      if fso in formats_unsorted:
+        format_codecs.append(fso)
     lossless_formats = ['TRUEHD', 'FLAC', 'ALAC', 'APE', 'WAVPACK', 'WAV']
     formats = []
     for format in format_codecs:
       if format in lossless_formats:
-        fmt_bitdepth = 0
-        fmt_samplerate = 0
+        fmt_bitdepths = {}
+        fmt_samplerates = {}
         item_count = 0
         fmt_maxchannels = 0
         for item in list(filter(lambda i: i.format == format, items)):
           item_count += 1
           fmt_maxchannels = max(fmt_maxchannels, item.channels)
-          fmt_bitdepth += item.bitdepth
-          fmt_samplerate += item.samplerate
+          fmt_bitdepths[item.bitdepth] = fmt_bitdepths.get(item.bitdepth, 0) + 1
+          fmt_samplerates[item.samplerate] = fmt_samplerates.get(item.samplerate, 0) + 1
         if item_count > 0:
-          fmt_bitdepth = round(fmt_bitdepth / item_count)
-          fmt_samplerate = round(fmt_samplerate / item_count / 1000)
-          channel_token = ''
+          depths = sorted(fmt_bitdepths, key=lambda value: (-fmt_bitdepths[value], value))
+          rates = sorted(fmt_samplerates, key=lambda value: (-fmt_samplerates [value], value))
+          for i, value in enumerate(rates):
+            rates[i] = value // 1000
           if fmt_maxchannels > 2:
             channel_value = f'{fmt_maxchannels}.0';
             if fmt_maxchannels == 6:
@@ -129,6 +165,12 @@ album_fields:
             elif fmt_maxchannels == 8:
               channel_value = '7.1'
             channel_token = f' {channel_value}'
+          elif fmt_maxchannels == 1:
+            channel_token = 'Mono'
+          else:
+            channel_token = ''
+          fmt_bitdepth = "\u29F8".join([str(depth) for depth in depths])
+          fmt_samplerate = "\u29F8".join([str(rate) for rate in rates])
           ftoken = f' {format}{channel_token} {fmt_bitdepth}-{fmt_samplerate}'
           formats.append(ftoken)
       else:
@@ -141,7 +183,6 @@ album_fields:
           fmt_avgbitrate += item.bitrate
         if item_count > 0:
           fmt_avgbitrate = round(fmt_avgbitrate / item_count / 1000)
-          channel_token = ''
           if fmt_maxchannels > 2:
             channel_value = f'{fmt_maxchannels}.0';
             if fmt_maxchannels == 6:
@@ -149,16 +190,21 @@ album_fields:
             elif fmt_maxchannels == 8:
               channel_value = '7.1'
             channel_token = f' {channel_value}'
-          ftoken = f' {format}{channel_token} {fmt_avgbitrate}'
+          elif fmt_maxchannels == 1:
+            channel_token = ' Mono'
+          else:
+            channel_token = ''
+          ftoken = f' {format}{channel_token} {fmt_avgbitrate}v'
           formats.append(ftoken)
     return ','.join(formats)
-
   albumdisambig_token: |
-    return '' if not albumdisambig else f" ({albumdisambig.title()})"
+    # leaving logic in case we want to put it behind a flag later
+    #return '' if not albumdisambig else f" ({albumdisambig.title()})"
+    return ''
 
 albumtypes:
   types:
-    - ep: ' EP'
+    - ep: ''
     - single: ' (Single)'
     - soundtrack: ' OST'
     - compilation: ' (Anthology)'
@@ -166,117 +212,205 @@ albumtypes:
   bracket: ''
 
 beatport4:
-  art: yes
-  art_overwrite: no
+  art: true
+  art_overwrite: false
   art_width: 2160
-  #username: some_username
-  #password: some_password
+  data_source_mismatch_penalty: 0.3
+  search_limit: 2
+  art_mode: embed
+  art_height: null
+  genres: sub
+  singletons_with_album_metadata:
+    enabled: false
+    year: true
+    album: true
+    label: true
+    catalognum: true
+    albumartist: true
+    track_number: true
 
 bucket:
-  bucket_alpha: ['# - D', 'E - L', 'M - R', 'S - Z']
+  bucket_alpha:
+    - '# - D'
+    - E - L
+    - M - R
+    - S - Z
   bucket_alpha_regex:
     '# - D': ^[!-\/0-9:-@A-Da-d¡¢¤©ª«¬²-¿À-Çà-çÐλ]
-    'E - L': ^[E-Le-lÈ-Ïè-ï£]
-    'M - R': ^[M-Rm-rÑ-Öñ-öØœ®°μ]
-    'S - Z': ^[S-Zs-zŠšŽžŸù-ýÿ¥§]
+    E - L: ^[E-Le-lÈ-Ïè-ï£]
+    M - R: ^[M-Rm-rÑ-Öñ-öØœ®°μ]
+    S - Z: ^[S-Zs-zŠšŽžŸù-ýÿ¥§]
+  bucket_year: []
+  extrapolate: false
 
 chroma:
-  auto: yes
+  auto: true
+  search_limit: 5
+  data_source_mismatch_penalty: 0.5
 
 clutter:
+  - foo_dr.txt
   - '*.cue'
-  - '*.doc'
   - '*.m3u'
-  - '*.m3u8'
-  - '*.par'
-  - '*.par2'
-  - '*.pls'
-  - '*.rtf'
   - '*.sfv'
-  - '*.txt'
-  - '.DS_Store'
-  - 'album.jpg'
-  - 'album.jpeg'
-  - 'album.png'
-  - 'cover.jpg'
-  - 'cover.jpeg'
-  - 'cover.png'
-  - 'folder.jpg'
-  - 'folder.jpeg'
-  - 'folder.png'
-  - 'front.jpg'
-  - 'front.jpeg'
-  - 'front.png'
-  - 'proof.*'
-  - 'Thumbs.DB'
+  - cover.*
+  - folder.*
+  - proof.*
+  - Thumbs.DB
+  - .DS_Store
+
+discogs:
+  data_source_mismatch_penalty: 0.2
+  featured_string: ft.
+  search_limit: 2
+  search_query_ascii: false
+  separator: ', '
+  index_tracks: false
+  append_style_genre: false
+  strip_disambiguation: true
+  extra_tags: []
+  anv:
+    artist_credit: true
+    artist: false
+    album_artist: false
 
 embedart:
-  auto: yes
+  auto: true
   maxwidth: 2160
-  minwidth: 2160
   quality: 90
-  remove_art_file: no
+  remove_art_file: false
+  compare_threshold: 0
+  ifempty: false
+  clearart_on_import: false
 
 fetchart:
-  auto: yes
-  enforce_ratio: yes
-  #fanarttv_key: some_api_key
-  #google_key: some_api_key
-  high_resolution: yes
-  # To use the lastfm source, set lastfm_key and add lastfm to sources.
-  # lastfm_key: some_api_key
-  max_filesize: 20000000
+  auto: true
+  enforce_ratio: true
+  max_filesize: 10000000
   maxwidth: 2160
-  minwidth: 2160
   quality: 90
-  sources: [coverart, itunes, amazon, albumart, fanarttv, wikipedia, filesystem]
-  store_source: yes
+  sources:
+    - filesystem
+    - coverart: release
+    - itunes
+    - coverart: releasegroup
+    - albumart
+    # - lastfm  # Set fetchart.lastfm_key locally first.
+    # - fanarttv  # Set fetchart.fanarttv_key locally first.
+    - tidalv1
+  store_source: true
+  fetch_for_asis: false
+  minwidth: 0
+  cautious: false
+  cover_names:
+    - cover
+    - front
+    - art
+    - album
+    - folder
+  fallback: null
+  high_resolution: false
+  deinterlace: false
+  cover_format: null
 
 filetote:
+  default: $albumpath/$subpath$old_filename
   exclude:
     filenames:
-      - album.jpeg
-      - album.jpg
-      - album.png
-      - cover.jpeg
-      - cover.jpg
-      - cover.png
       - folder.jpeg
       - folder.jpg
       - folder.png
-      - front.jpeg
-      - front.jpg
-      - front.png
-  extensions: .diz .jpeg .jpg .log .nfo .pdf .png .srr .txt
+      - folder.webp
+      - foo_dr.txt
+      - proof.jpeg
+      - proof.jpg
+      - proof.png
+      - proof.webp
+    extensions: ''
+    patterns: {}
+  extensions: .diz .jpg .jpeg .log .nfo .pdf .png .rtf .srr .txt .webp
   paths:
-    ext:.diz: $albumpath/$subpath$old_filename
-    ext:.log: $albumpath/$subpath$old_filename
-    ext:.nfo: $albumpath/$subpath$old_filename
-    ext:.pdf: $albumpath/$subpath$old_filename
-    ext:.srr: $albumpath/$subpath$old_filename
-    ext:.txt: $albumpath/$subpath$old_filename
-    pattern:artworkdir: $albumpath/$subpath$old_filename
+    artdir: $albumpath/Artwork/$old_filename
+    ext:.jpeg: $albumpath/Artwork/$old_filename
+    ext:.jpg: $albumpath/Artwork/$old_filename
+    ext:.png: $albumpath/Artwork/$old_filename
+    ext:.webp: $albumpath/Artwork/$old_filename
+    rootcover: $albumpath/$old_filename
   patterns:
-    artworkdir:
-      - "**/[sS]can*/"
+    artdir:
+      - '[Aa]rt/'
+      - '[Aa]rt*/'
+      - '**/[Aa]rt/'
+      - '**/[Aa]rt*/'
+      - '[Bb]ook/'
+      - '[Bb]ook*/'
+      - '**/[Bb]ook/'
+      - '**/[Bb]ook*/'
+      - '[Ss]can/'
+      - '[Ss]can*/'
+      - '**/[Ss]can/'
+      - '**/[Ss]can*/'
+    rootcover:
+      - cover.jpeg
+      - cover.jpg
+      - cover.png
+      - cover.webp
+  session:
+    operation: null
+    _beets_lib: null
+    _library_path: null
+    import_path: null
+  filenames: ''
+  pairing:
+    enabled: false
+    pairing_only: false
+    extensions: .*
+  print_ignored: false
+  duplicate_action: merge
 
 ftintitle:
-  format: "ft. {0}"
+  format: ft. {0}
+  auto: true
+  drop: false
+  keep_in_artist: false
+  preserve_album_artist: true
+  custom_words: []
+  bracket_keywords:
+    - abridged
+    - acapella
+    - club
+    - demo
+    - edit
+    - edition
+    - extended
+    - instrumental
+    - live
+    - mix
+    - radio
+    - release
+    - remaster
+    - remastered
+    - remix
+    - rmx
+    - unabridged
+    - unreleased
+    - version
+    - vip
 
 import:
   default_action: none
-  detail: no
+  detail: false
   duplicate_action: ask
-  duplicate_verbose_prompt: yes
-  incremental: yes
-  incremental_skip_later: yes
+  duplicate_verbose_prompt: true
+  incremental: false
+  incremental_skip_later: false
   languages: en
+  timid: true
+  quiet: false
+  write: true
+  copy: false
+  move: true
   log: /config/beets.log
-  timid: no
-  quiet: no
-  write: yes
-  copy: no
-  move: yes
 
 importreplace:
   replacements:
@@ -286,68 +420,78 @@ importreplace:
         '[\u2010-\u2015]': '-'
         '[\u2018-\u201B]': ''''
         '[\u201C-\u201F]': '"'
-        '\b[Ff]eat\.\b': 'ft.'
-        '\b[Ff]eaturing\b': 'ft.'
-        '\bVs\.\b': 'vs.'
-        '\b[Vv]ersus\b': 'vs.'
-        '\b[Vv]ers.\b': 'vs.'
+        (?i)\bFeat\.\b: ft.
+        \bFt\.\b: ft.
+        (?i)\bFeaturing\b: ft.
     - item_fields: title album
       album_fields: album
       replace:
         '[\u2010-\u2015]': '-'
         '[\u2018-\u201B]': ''''
         '[\u201C-\u201F]': '"'
-        '\b[Ff]eat\.\b': 'ft.'
-        '\b[Ff]eaturing\b': 'ft.'
-        '\b[Vv][Ss]\.\b': 'vs.'
-        '\b[Vv]ersus\b': 'vs.'
-        '\b[Vv]ers\.\b': 'vs.'
-        '\b[Rr][Mm][Xx]\b': 'Remix'
-        '\b[Rr][Ee][Mm][Ii][Xx]\b': 'Remix'
+        (?i)\bRMX\b: Remix
+        (?i)\bRemix\b: Remix
+        ^\s*: ''
+        \s*$: ''
+        \u2122: ''
     - item_fields: album
       album_fields: album
       replace:
-        '\s+[Ee][Pp]$': ''
-        '\s*\(\s*(?=[^)]*(?:[Ss]ound\s*[Tt]rack|[Ss]core|[Ss]ongs|[Mm]usic\s+[Ff]rom|[Mm]otion\s+[Pp]icture))[^)]*\s*\)': ''
+        (?i)\s*\(\s*(?=[^)]*(?:Sound\s*track|Score|Songs|Music\s+From|Motion\s+Picture))[^)]*\s*\): ''
     - item_fields: albumdisambig
       album_fields: albumdisambig
       replace:
-        '\d\d[\s-]?[Bb]it': ''
-        '\d\d[\s-]?[Kk][Hh][Zz]': ''
-        '\s+$': ''
-        '^\s+': ''
-        '\b\s+\b': ' '
-        '\s*,\s*\/?\s*$': ''
-        '^\s*\/?\s*,\s*': ''
-    - item_fields: media
-      album_fields: media
-      replace:
-        'Digital Media': 'WEB'
-        'Digital': 'WEB'
-        'File': 'WEB'
-        'Blu-ray': 'BR'
-        '12" Vinyl': 'VNL'
-        '10" Vinyl': 'VNL'
-        '7" Vinyl': 'VNL'
-        'Vinyl': 'VNL'
-        'Cassette': 'CAS'
-        'SHM-CD': 'CD'
+        (?i)\d\d[\s-]?Bit: ''
+        (?i)\d\d[\s-]?kHz: ''
+        \s+$: ''
+        ^\s+: ''
+        \b\s+\b: ' '
+        \s*,\s*\/?\s*$: ''
+        ^\s*\/?\s*,\s*: ''
     - item_fields: label catalognum
       album_fields: label catalognum
       replace:
         '[\u2010-\u2015]': '-'
         '[\u2018-\u201B]': ''''
         '[\u201C-\u201F]': '"'
-        '(?i)^none$': ''
-        '(?i)^\[none\]$': ''
-        '(?i)^n/a$': ''
-        '^-$': ''
+        (?i)^none$: ''
+        (?i)^\[none\]$: ''
+        (?i)^n/a$: ''
+        ^-$: ''
+    - item_fields: label
+      album_fields: label
+      replace:
+        \u00A9\s+(?:'\d{2}|\d{4})\s*: ''
+        \u00AE: ''
+        (?i)\(C\)\s+(?:'\d{2}|\d{4})\s+\s*: ''
+        (?<=\bRecords\b).*$: ''
+        (?<=\bLtd\b).*$: ''
+        (?<=\bLtd\.\b).*$: ''
+    - item_fields: media
+      album_fields: media
+      replace:
+        '\d+" ': ''
 
 item_fields:
   disctitle_token: |
     if disctotal > 1:
-      disctitle_token = f'CD{str(disc).zfill(len(str(disctotal)))}'
-      if disctitle not in (album, ''):
+      disctitle_token = f'{media} {str(disc).zfill(len(str(disctotal)))}'
+      if disctitle not in (
+        '',
+        album,
+        f'{media}{str(disc)}',
+        f'{media} {str(disc)}',
+        f'{media}{str(disc).zfill(len(str(disctotal)))}',
+        disctitle_token,
+        f'CD{str(disc)}',
+        f'CD {str(disc)}',
+        f'CD{str(disc).zfill(len(str(disctotal)))}',
+        f'CD {str(disc).zfill(len(str(disctotal)))}',
+        f'Disc{str(disc)}',
+        f'Disc {str(disc)}',
+        f'Disc{str(disc).zfill(len(str(disctotal)))}',
+        f'Disc {str(disc).zfill(len(str(disctotal)))}'
+      ):
         disctitle_token += f' - {disctitle}'
       return disctitle_token
     else:
@@ -361,85 +505,183 @@ item_fields:
     return token
 
 lastgenre:
-  canonical: /config/genre-tree.yaml
-  min_weight: 50
-  prefer_specific: yes
+  force: true
+  min_weight: 30
+  prefer_specific: true
   source: album
+  count: 1
+  fallback: null
+  cleanup_existing: false
+  keep_existing: false
+  auto: true
+  title_case: true
+  pretend: false
+  ignorelist: {}
+  aliases: true
+  canonical: /config/genre-tree.yml
   whitelist: /config/genre-whitelist.txt
 
 lyrics:
-  force: yes
-  #google_API_key: some_api_key
-  sources: [lrclib, genius]
-  synced: yes
+  auto: true
+  auto_ignore: data_source:tidal genres:techno , electronic , house , drum & bass
+  force: true
+  sources:
+    - tidalv1
+  synced: true
+  translate:
+    from_languages: []
+    to_language: null
+  dist_thresh: 0.11
+  lrcmux:
+    sources: []
+  keep_synced: false
+  local: false
+  print: false
 
 match:
-  ignored_media: ['Data CD', 'DVD', 'DVD-Video', 'VCD', 'SVCD', 'UMD', 'VHS']
-  strong_rec_thresh: 0.20
+  ignored_media:
+    - Data CD
+    - VCD
+    - SVCD
+    - UMD
+    - VHS
+  strong_rec_thresh: 0.2
   medium_rec_thresh: 0.33
   max_rec:
-    data_source: medium
     missing_tracks: medium
-    unmatched_tracks: strong
+    unmatched_tracks: medium
     year: medium
-  preferred:
-    data_source: ['MusicBrainz']
 
 musicbrainz:
-  #host: 172.17.0.1:8675
-  #https: no
-  #ratelimit: 100
-  extra_tags: [barcode, catalognum, country, label, media, year]
-  search_limit: 10
+  extra_tags:
+    - barcode
+    - catalognum
+    - country
+    - label
+    - media
+    - year
+  search_limit: 5
+  data_source_mismatch_penalty: 0.0
   external_ids:
-    discogs: yes
-    spotify: yes
-    bandcamp: yes
-    beatport: yes
-    deezer: yes
-    tidal: yes
+    discogs: true
+    spotify: true
+    bandcamp: true
+    beatport: true
+    deezer: true
+    tidal: true
+  search_query_ascii: false
+  genres: false
+  genres_tag: genre
+  aliases_as_credits: false
 
 paths:
-  default: "$library_token/%if{$is_music,%bucket{%the{$albumartist},alpha}/}%the{$albumartist}/$year-$month-$day - $album$atypes$albumdisambig_token$label_token%if{$media_token$format_token, [%if{$media_token,$media_token}%if{$format_token,$format_token}]}/%if{$multidisc,$disctitle_token/}$track_token"
-  singleton: "$library_token/%if{$is_music,%bucket{%the{$albumartist},alpha}/}%the{$albumartist}/$year-$month-$day - $title$atypes$albumdisambig_token$label_token%if{$media_token$format_token, [%if{$media_token,$media_token}%if{$format_token,$format_token}]}/%if{$multidisc,$disctitle_token/}$track_token"
-  albumtype:soundtrack: "$library_token/Soundtracks/%the{$albumartist} - %the{$album}$atypes$albumdisambig_token ($year)$label_token%if{$media_token$format_token, [%if{$media_token,$media_token}%if{$format_token,$format_token}]}/%if{$multidisc,$disctitle_token/}$track_token"
-  comp: "$library_token/VA/%the{$label}/$year-$month-$day - $album$atypes$albumdisambig_token$cat_token%if{$media_token$format_token, [%if{$media_token,$media_token}%if{$format_token,$format_token}]}/%if{$multidisc,$disctitle_token/}$track_token"
+  default: $library_token/%if{$is_music,%bucket{%the{$albumartist},alpha}/}%the{$albumartist}/$year-$month-$day
+    - $album$atypes$albumdisambig_token$label_token%if{$media_token$format_token, [%if{$media_token,$media_token}%if{$format_token,$format_token}]}/%if{$multidisc,$disctitle_token/}$track_token
+  singleton: $library_token/%if{$is_music,%bucket{%the{$albumartist},alpha}/}%the{$albumartist}/$year-$month-$day
+    - $title$atypes$albumdisambig_token$label_token%if{$media_token$format_token, [%if{$media_token,$media_token}%if{$format_token,$format_token}]}/%if{$multidisc,$disctitle_token/}$track_token
+  albumtype:soundtrack: $library_token/Soundtracks/%the{$albumartist} - %the{$album}$atypes$albumdisambig_token
+    ($year)$label_token%if{$media_token$format_token, [%if{$media_token,$media_token}%if{$format_token,$format_token}]}/%if{$multidisc,$disctitle_token/}$track_token
+  comp: $library_token/VA/%the{$label}/$year-$month-$day - $album$atypes$albumdisambig_token$cat_token%if{$media_token$format_token,
+    [%if{$media_token,$media_token}%if{$format_token,$format_token}]}/%if{$multidisc,$disctitle_token/}$track_token
 
 permissions:
   file: 660
   dir: 770
 
 replace:
-  '/': "\u29F8"  # / -> ⧸
-  '\\': "\u29F9"  # \ -> ⧹
-  '\?': "\uFF1F"  # ? -> ？
-  ':': "\u2236"  # : -> ∶
-  '\.\.\.': "\u2026"  # ... -> …
-  '^\.': ''  # prevent hidden files caused by leading periods
-  '<': "\u2039"  # < -> ‹
-  '>': "\u203A"  # > -> ›
-  '\*': "\u2731"  # * -> ✱
-  '\|': "\uFF5C"  # | -> ｜
-  '[\x00-\x1F]': ''  # prevent unprintable characters
-  '\.$': ''  # prevent trailing periods
-  '\s+$': ''  # prevent trailing spaces
-  '"': "\uFF02"  # encode ascii quotes to unicode " -> ＂
-  '[\u2010-\u2015]': '-'  # normalize hyphens, ‐‑‒–—― -> -
-  '[\u2018-\u2019]': ''''  # normalize smart quotes, ‘’ -> '
-  "\u201B": ''''  # normalize prime quotes, ‛ -> '
-  "\u2032": ''''  # normalize prime quotes, ′ -> '
-  '[\u201C-\u201D]': "\uFF02"  # normalize smart double quotes, “” -> ＂
-  "\u201F": "\uFF02"  # normalize double prime quotes, ‟ -> ＂
-  "\u2033": "\uFF02"  # normalize double prime quotes, ″ -> ＂
-  '[\uFE4D-\uFE4F]': "_"  # normalize underscores, ﹍﹎﹏ -> _
-  "\uFF3F": "_"  # normalize fullwidth underscore,＿ -> _
+  /: ⧸
+  \\: ⧹
+  \?: ？
+  ':': ∶
+  \.\.\.: …
+  ^\.: ''
+  <: ‹
+  '>': ›
+  \*: ✱
+  \|: ｜
+  '[\x00-\x1F]': ''
+  \.$: ''
+  \s+$: ''
+  '"': ＂
+  '[\u2010-\u2015]': '-'
+  '[\u2018-\u2019]': ''''
+  ‛: ''''
+  ′: ''''
+  '[\u201C-\u201D]': ＂
+  ‟: ＂
+  ″: ＂
+  '[\uFE4D-\uFE4F]': _
+  ＿: _
 
 replaygain:
   backend: ffmpeg
+  overwrite: false
+  auto: true
+  threads: 32
+  parallel_on_import: false
+  per_disc: false
+  peak: 'true'
+  targetlevel: 89
+  r128:
+    - Opus
+  r128_targetlevel: 84
 
 scrub:
-  auto: yes
+  auto: true
+
+tidal:
+  data_source_mismatch_penalty: 0.5
+  search_limit: 2
 
 web:
-  host: 0.0.0.0
   port: 8337
+  cors: ''
+  cors_supports_credentials: false
+  reverse_proxy: false
+  include_paths: false
+  readonly: true
+  host: 0.0.0.0
+
+zero:
+  auto: true
+  update_database: true
+  fields: mb_albumartistid mb_albumartistids mb_albumid mb_artistid mb_artistids mb_releasegroupid mb_releasetrackid
+    mb_trackid mb_workid
+  mb_albumartistid:
+    - ^(?![0-9a-fA-F]{8}\-[0-9a-fA-F]{4}\-[0-9a-fA-F]{4}\-[0-9a-fA-F]{4}\-[0-9a-fA-F]{12}).*$
+  mb_albumartistids:
+    - ^(?![0-9a-fA-F]{8}\-[0-9a-fA-F]{4}\-[0-9a-fA-F]{4}\-[0-9a-fA-F]{4}\-[0-9a-fA-F]{12}).*$
+  mb_albumid:
+    - ^(?![0-9a-fA-F]{8}\-[0-9a-fA-F]{4}\-[0-9a-fA-F]{4}\-[0-9a-fA-F]{4}\-[0-9a-fA-F]{12}).*$
+  mb_artistid:
+    - ^(?![0-9a-fA-F]{8}\-[0-9a-fA-F]{4}\-[0-9a-fA-F]{4}\-[0-9a-fA-F]{4}\-[0-9a-fA-F]{12}).*$
+  mb_artistids:
+    - ^(?![0-9a-fA-F]{8}\-[0-9a-fA-F]{4}\-[0-9a-fA-F]{4}\-[0-9a-fA-F]{4}\-[0-9a-fA-F]{12}).*$
+  mb_releasegroupid:
+    - ^(?![0-9a-fA-F]{8}\-[0-9a-fA-F]{4}\-[0-9a-fA-F]{4}\-[0-9a-fA-F]{4}\-[0-9a-fA-F]{12}).*$
+  mb_releasetrackid:
+    - ^(?![0-9a-fA-F]{8}\-[0-9a-fA-F]{4}\-[0-9a-fA-F]{4}\-[0-9a-fA-F]{4}\-[0-9a-fA-F]{12}).*$
+  mb_trackid:
+    - ^(?![0-9a-fA-F]{8}\-[0-9a-fA-F]{4}\-[0-9a-fA-F]{4}\-[0-9a-fA-F]{4}\-[0-9a-fA-F]{12}).*$
+  mb_workid:
+    - ^(?![0-9a-fA-F]{8}\-[0-9a-fA-F]{4}\-[0-9a-fA-F]{4}\-[0-9a-fA-F]{4}\-[0-9a-fA-F]{12}).*$
+  keep_fields: []
+  omit_single_disc: false
+
+tidalv1:
+  request_timeout: 15.0
+  search_limit: 10
+  match_threshold: 0.78
+  prefer_synced: true
+  art_size: 1280
+
+importadded:
+  preserve_mtimes: false
+  preserve_write_mtimes: false
+
+the:
+  the: true
+  a: true
+  format: '{}, {}'
+  strip: false
+  patterns: []

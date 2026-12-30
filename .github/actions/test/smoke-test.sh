@@ -3,8 +3,8 @@ set -euo pipefail
 
 image=${1:?missing image}
 platform=${2:?missing platform}
-# The runtime image has no OCI version label. The PR job supplies BEETS_VERSION.
 version=${3:-${BEETS_VERSION:?missing Beets version}}
+version=${version#v}
 run=(docker run --rm --network none --platform "$platform")
 
 echo "Checking Beets $version on $platform"

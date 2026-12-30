@@ -1,4 +1,4 @@
-name: Build and publish dev
+name: Build and deliver Beets
 
 on:
   push:
@@ -6,44 +6,76 @@ on:
   workflow_dispatch:
     inputs:
       upstream-ref:
-        required: false
         type: string
-        description: "e.g. 'v2.13.1'"
+        description: Release tag (vX.Y.Z), branch or commit. Defaults to the Dockerfile pin.
+      expected-version:
+        type: string
+        description: Expected CLI version (X.Y.Z), required only for non-release refs.
 
 jobs:
-  build-and-publish-dev:
-    runs-on: ubuntu-latest
+  qualify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      ref: ${{ steps.source.outputs.ref }}
+      version: ${{ steps.source.outputs.version }}
+      commit: ${{ steps.source.outputs.commit }}
+      attempt: ${{ steps.source.outputs.attempt }}
+      shipment: ${{ steps.image.outputs.shipment-id }}
+      checksum: ${{ steps.image.outputs.receipt-sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Resolve Beets version and source
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF: ${{ inputs.upstream-ref }}
+          EXPECTED: ${{ inputs.expected-version }}
+        run: bash .github/actions/test/resolve.sh "$REF" "$EXPECTED"
+
+      - name: Build and test Beets
+        id: image
+        uses: treyturner/gha/actions/container-build-test@3bc43b787a49c4b19ff41ce95148f94c2e74f9f7
+        with:
+          image: beets:ci
+          platforms: linux/amd64
+          build-args: |
+            BEETS_REF=${{ steps.source.outputs.ref }}
+            BEETS_VERSION=${{ steps.source.outputs.version }}
+          upstream-commit: ${{ steps.source.outputs.commit }}
+          source-path: /usr/share/licenses/beets/upstream-commit
+          expected-version: ${{ steps.source.outputs.version }}
+          cache-scope: beets
+          test-path: .github/actions/test/smoke-test.sh
+          shipment: 'true'
+
+  deliver:
+    needs: qualify
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: promote-beets
+      queue: max
     permissions:
       contents: read
       packages: write
-    env:
-      BEETS_VERSION: "2.15.0"
     steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-
-      - name: Build
-        id: build
-        uses: ./.github/actions/build
+      - uses: treyturner/gha/actions/container-publish@3bc43b787a49c4b19ff41ce95148f94c2e74f9f7
         with:
-          label: 'dev'
-          repos: |
-            ghcr.io/treyturner/beets
-            docker.io/treyturner/beets
-            forgejo.treyturner.info/treyturner/beets
-          upstream-ref: ${{ inputs.upstream-ref || format('v{0}', env.BEETS_VERSION) }}
-
-      - name: Test
-        uses: ./.github/actions/test
-        with:
-          image-ref: ${{ steps.build.outputs.primary-ref }}
-          beets-version: ${{ env.BEETS_VERSION }}
-
-      - name: Publish
-        uses: ./.github/actions/publish
-        with:
-          dockerhub-username: ${{ vars.DOCKERHUB_USERNAME }}
-          dockerhub-password: ${{ secrets.DOCKERHUB_TOKEN }}
-          forgejo-registry-token: ${{ secrets.FORGEJO_REGISTRY_TOKEN }}
-          github-token: ${{ github.token }}
-          refs: ${{ steps.build.outputs.refs }}
+          mode: mutable
+          cache-scope: beets
+          test-path: .github/actions/test/smoke-test.sh
+          upstream: beetbox/beets
+          request: ${{ needs.qualify.outputs.ref }}
+          expected-version: ${{ needs.qualify.outputs.version }}
+          upstream-commit: ${{ needs.qualify.outputs.commit }}
+          producer-attempt: ${{ needs.qualify.outputs.attempt }}
+          shipment-id: ${{ needs.qualify.outputs.shipment }}
+          receipt-sha256: ${{ needs.qualify.outputs.checksum }}
+          dockerhub-user: ${{ vars.DOCKERHUB_USERNAME }}
+          dockerhub-token: ${{ secrets.DOCKERHUB_TOKEN }}
+          forgejo-token: ${{ secrets.FORGEJO_REGISTRY_TOKEN }}

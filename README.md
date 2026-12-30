@@ -12,17 +12,22 @@ handles UID/GID mapping at runtime.
 
 ### Tag Strategy
 
-- `vX.Y.Z` - manual builds that pin the upstream beets release tag (e.g. `v2.13.1`)
+- `vX.Y.Z` - builds that pin the upstream beets release tag (e.g. `v2.13.1`)
   - You want one of these. They're mutable, but always contain the specified version of beets.
   - Need a version not currently posted? Open an issue and I'd be happy to build and publish it.
-- `latest` - the latest version of beets I manually promoted after deeming it stable (YMMV)
+- `latest` - updated automatically when the newest stable upstream release passes smoke tests and all three registries agree on its version tag
   - **Discouraged**, but provided for convenience if you don't require a specific version of beets
   - ⚠️ If you use this tag, pull, and recreate your container, you **WILL** eventually upgrade beets to a version that breaks one or more plugins and/or your config 😭
 - `vX.Y.Z-dev` - latest dev image for beets X.Y.Z
-  - Where builds of upstream refs are tested before being manually promoted to `vX.Y.Z`
-  - Automatically built for the version of beets pinned in [`build-and-publish-dev.yaml`](.github/workflows/build-and-publish-dev.yaml) on merges to this repo's `main` branch
+  - A tested image staged before automatic promotion of the same digest to `vX.Y.Z`
 - `vX.Y.Z-dev-<run_id>.<attempt_id>` - build-specific dev images for traceability
   - For debugging only, ie. helping me understand an issue you've reported
+
+[Build and deliver Beets](.github/workflows/build-and-publish-dev.yaml) uses the [Dockerfile](Dockerfile) pin on pushes to main. Manual runs on main can select another stable upstream release (`vX.Y.Z`) with the same checks and promotion rules. The workflow checks the resolved source commit and CLI version. Rebuilding a release can refresh plugins without changing the Beets version. Older releases update only their own version and dev tags.
+
+For a branch or commit, supply the expected CLI version (`X.Y.Z`). These builds receive only `ref-<commit>-dev` and its run-specific tag. A branch reporting the same version as a release is still a development build.
+
+The isolated delivery job publishes the tested amd64 image by digest. On a partial failure, rerun the failed job while the shipment is retained. It verifies each destination and skips matching tags. A newer shipment for that version or a newer main checkout blocks a stale retry.
 
 ## Bundled Packages
 

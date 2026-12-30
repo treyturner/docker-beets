@@ -9,19 +9,28 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    env:
-      BEETS_VERSION: "2.15.0"
     steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
 
+      - name: Resolve Beets version and source
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/actions/test/resolve.sh
+
       - name: Build and test Beets
-        uses: treyturner/gha/actions/container-build-test@e759da1a92ce031620d7d37cc344ac0cfacac7e9
+        id: image
+        uses: treyturner/gha/actions/container-build-test@3bc43b787a49c4b19ff41ce95148f94c2e74f9f7
         with:
           image: beets:ci
           platforms: linux/amd64
-          build-args: BEETS_REF=v${{ env.BEETS_VERSION }}
-          cache-scope: docker-beets
+          build-args: |
+            BEETS_REF=${{ steps.source.outputs.ref }}
+            BEETS_VERSION=${{ steps.source.outputs.version }}
+          upstream-commit: ${{ steps.source.outputs.commit }}
+          source-path: /usr/share/licenses/beets/upstream-commit
+          expected-version: ${{ steps.source.outputs.version }}
+          cache-scope: beets
           test-path: .github/actions/test/smoke-test.sh

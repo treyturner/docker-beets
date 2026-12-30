@@ -49,7 +49,14 @@ WORKDIR /build
 RUN mkdir -p /wheels
 
 # Fetch beets source at the requested ref
-RUN git clone --depth 1 --branch "${BEETS_REF}" https://github.com/beetbox/beets.git
+ARG UPSTREAM_COMMIT=""
+RUN set -eu; \
+    git init beets; \
+    git -C beets remote add origin https://github.com/beetbox/beets.git; \
+    git -C beets fetch --depth 1 origin "${UPSTREAM_COMMIT:-$BEETS_REF}"; \
+    git -C beets checkout --detach FETCH_HEAD; \
+    git -C beets rev-parse HEAD > /build/upstream-commit; \
+    test -z "$UPSTREAM_COMMIT" || test "$(cat /build/upstream-commit)" = "$UPSTREAM_COMMIT"
 
 # Build an unpatched beets wheel and all third-party wheels before copying the
 # patches into the image. The unpatched wheel supplies beets metadata to pip's
@@ -371,6 +378,10 @@ COPY --chmod=755 docker-entrypoint.sh start-web.sh /usr/local/bin/
 
 # Include upstream license for compliance
 COPY --from=builder /build/beets/LICENSE /usr/share/licenses/beets/LICENSE
+
+COPY --from=dependency-builder /build/upstream-commit /usr/share/licenses/beets/upstream-commit
+ARG BEETS_VERSION=""
+LABEL org.opencontainers.image.version="$BEETS_VERSION"
 
 ENV BEETSDIR=${CONFIG_DIR}
 ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]

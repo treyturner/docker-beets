@@ -1,4 +1,5 @@
 # See README.md before importing. This example moves files and rewrites tags.
+# Move-mode cleanup may delete source files matching clutter. Test on copies.
 # Configure provider credentials and token files locally. Keep them out of source control.
 include:
   - titlecase.yaml
@@ -109,11 +110,11 @@ album_fields:
     flash_drive_ptn = r'\s+Flash\sDrive'
     ptns = [inch_ptn, flash_drive_ptn]
     for item in items:
-      m = media_map.get(item.media, item.media)
+      m = item.media or ''
       for ptn in ptns:
         m = re.sub(ptn, '', m)
-      if m is None or len(m.strip()) < 1:
-        m = 'WEB'
+      m = m.strip() or 'WEB'
+      m = media_map.get(m, m)
       if m not in medias_unsorted:
         medias_unsorted.append(m)
 

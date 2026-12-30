@@ -169,7 +169,7 @@ docker exec -it -w /config beets bash -c 'apk add --no-cache sqlite && sqlite3 l
 
 ## Configuration
 
-See the [import example and profiles](examples/treyturner/README.md) for library routing, plugin settings and automation overlays. Test on copies first because the example moves files and rewrites tags.
+See the [import example and profiles](examples/treyturner/README.md) for library routing, plugin settings and automation overlays. Test on copies first because the example moves files, rewrites tags and can delete matching clutter.
 
 Beets is extremely configurable; you'll want to read the [usage](https://beets.readthedocs.io/en/stable/reference/cli.html) and [configuration](https://beets.readthedocs.io/en/stable/reference/config.html) docs on how to create a `config.yaml` to put in `/config` and run the CLI to manage your library.
 

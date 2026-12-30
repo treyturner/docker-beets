@@ -1,7 +1,9 @@
 # Beets import example
 
 **Use disposable copies for the first import.** This configuration moves source
-files, rewrites tags, and organizes artwork and sidecars. It also runs inline
+files, rewrites tags, and organizes artwork and sidecars. When pruning a
+source directory, Beets may **delete files matching `clutter`**, including
+cue sheets, playlists, cover art and proof files. It also runs inline
 Python for path formatting. Review the rules before using a real library.
 
 Copy the YAML and text files together into a fresh directory mounted at
